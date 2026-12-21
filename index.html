@@ -1,0 +1,1347 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Encounter Fee Reconciliation</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1c2a27;
+      --muted: #596964;
+      --line: #d8e1de;
+      --paper: #ffffff;
+      --canvas: #f3f7f5;
+      --green: #165c49;
+      --green-dark: #104737;
+      --green-pale: #e8f3ee;
+      --amber: #805200;
+      --amber-pale: #fff4d8;
+      --red: #982f28;
+      --red-pale: #fff0ee;
+      --shadow: 0 8px 26px rgba(27, 55, 46, .07);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font: 15px/1.5 "Segoe UI", Arial, sans-serif;
+    }
+
+    header {
+      background: linear-gradient(120deg, #123f34, #1d6b53);
+      color: white;
+      padding: 28px max(24px, calc((100% - 1180px) / 2));
+    }
+
+    header .eyebrow {
+      color: #bde2d1;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    h1 { margin: 5px 0 8px; font-size: clamp(24px, 4vw, 34px); line-height: 1.15; }
+    header p { margin: 0; max-width: 760px; color: #e1f0e9; }
+
+    main { width: min(1180px, calc(100% - 32px)); margin: 24px auto 50px; }
+    .card {
+      margin: 16px 0;
+      padding: 22px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+    }
+
+    .section-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+    .step {
+      display: grid;
+      width: 30px;
+      height: 30px;
+      flex: 0 0 30px;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--green-pale);
+      color: var(--green);
+      font-weight: 800;
+    }
+
+    h2 { margin: 0; font-size: 20px; line-height: 1.3; }
+    h3 { margin: 0 0 8px; font-size: 16px; }
+    .subtext, .help { color: var(--muted); font-size: 13px; }
+    .subtext { margin: 3px 0 0; }
+    .upload-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .file-field {
+      min-width: 0;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #fbfdfc;
+    }
+
+    .optional-uploads { grid-column: 1 / -1; }
+    .optional-uploads > summary { cursor: pointer; color: var(--green-dark); font-weight: 700; }
+    .optional-uploads > .upload-grid { margin-top: 12px; }
+
+    .file-field label.title { display: block; margin-bottom: 5px; font-weight: 700; }
+    .required { color: var(--red); }
+    input[type="file"] { display: block; width: 100%; margin-top: 9px; font: inherit; font-size: 13px; }
+    input[type="file"]::file-selector-button {
+      margin-right: 10px;
+      padding: 7px 10px;
+      border: 1px solid #c5d5ce;
+      border-radius: 6px;
+      background: #fff;
+      color: var(--green-dark);
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .controls { display: flex; align-items: end; gap: 14px; flex-wrap: wrap; margin-top: 16px; }
+    button {
+      min-height: 40px;
+      padding: 9px 16px;
+      border: 0;
+      border-radius: 7px;
+      background: var(--green);
+      color: white;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:hover { background: var(--green-dark); }
+    button:disabled { cursor: not-allowed; opacity: .48; }
+    button.secondary { border: 1px solid #b9c9c3; background: white; color: var(--green-dark); }
+    button.secondary:hover { background: var(--green-pale); }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+
+    .notice { margin: 14px 0 0; padding: 12px 14px; border-radius: 8px; }
+    .notice.info { background: #edf4f8; color: #254c62; }
+    .notice.warning { background: var(--amber-pale); color: #5e4108; }
+    .notice.error { background: var(--red-pale); color: #70241e; }
+    .notice.success { background: var(--green-pale); color: #174b3c; }
+    .notice ul { margin: 6px 0 0; padding-left: 20px; }
+
+    .hidden { display: none !important; }
+    .table-wrap { width: 100%; overflow-x: auto; margin: 12px 0; border: 1px solid var(--line); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 11px; border-bottom: 1px solid #e6ece9; text-align: left; vertical-align: top; }
+    th { background: #f2f7f4; color: #35544a; font-weight: 750; white-space: nowrap; }
+    tbody tr:last-child td { border-bottom: 0; }
+    td.num, th.num { text-align: right; white-space: nowrap; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 750; }
+    .pill.ok { background: var(--green-pale); color: var(--green-dark); }
+    .pill.warn { background: var(--amber-pale); color: var(--amber); }
+    .pill.bad { background: var(--red-pale); color: var(--red); }
+    .summary-grid { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 12px; margin: 14px 0; }
+    .metric { padding: 13px; border-radius: 8px; background: #f3f8f5; }
+    .metric .label { color: var(--muted); font-size: 12px; }
+    .metric strong { display: block; margin-top: 3px; font-size: 21px; }
+    .disclosure { margin-top: 14px; }
+    .disclosure summary { cursor: pointer; color: var(--green-dark); font-weight: 700; }
+    .footnote { margin: 14px 0 0; color: var(--muted); font-size: 12px; }
+
+    @media (max-width: 720px) {
+      .upload-grid { grid-template-columns: 1fr; }
+      .summary-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .card { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="eyebrow">Sagebrush Health / Healthnomic</div>
+    <h1>340B Encounter Fee Reconciliation</h1>
+    <p>Automatically matched monthly patient counts and $40-per-patient-per-class workings, processed locally in your browser.</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="section-heading">
+        <div class="step">1</div>
+        <div>
+          <h2>Provide the source files</h2>
+          <p class="subtext">Upload the monthly Allscripts reports and latest 340B patient list. Files are processed locally in this browser.</p>
+        </div>
+      </div>
+
+      <div class="upload-grid">
+        <div class="file-field">
+          <label class="title" for="reports">Allscripts monthly service report(s) <span class="required">*</span></label>
+          <div class="help">Upload one .xlsx or .xls report per month. Each title and post-date range is validated automatically.</div>
+          <input id="reports" type="file" accept=".xlsx,.xls" multiple>
+        </div>
+        <div class="file-field">
+          <label class="title" for="patients">Latest 340B patient list <span class="required">*</span></label>
+          <div class="help">CSV or Excel. Supports Athena Active Patients and PatientList_1.xlsx formats.</div>
+          <input id="patients" type="file" accept=".csv,.xlsx,.xls">
+        </div>
+        <details class="file-field optional-uploads">
+          <summary>Optional QuickBooks templates and books exports</summary>
+          <div class="upload-grid">
+            <div class="file-field">
+              <label class="title" for="invoiceTemplate">Sagebrush invoice template</label>
+              <div class="help">108-column QuickBooks invoice template.</div>
+              <input id="invoiceTemplate" type="file" accept=".xlsx,.xls">
+            </div>
+            <div class="file-field">
+              <label class="title" for="billTemplate">Healthnomic bill template</label>
+              <div class="help">42-column QuickBooks bill template.</div>
+              <input id="billTemplate" type="file" accept=".xlsx,.xls">
+            </div>
+            <div class="file-field">
+              <label class="title" for="invoiceBooks">Sagebrush books export</label>
+              <div class="help">Optional; used to detect earlier-month invoice changes.</div>
+              <input id="invoiceBooks" type="file" accept=".xlsx,.xls">
+            </div>
+            <div class="file-field">
+              <label class="title" for="billBooks">Healthnomic books export</label>
+              <div class="help">Optional; used to detect earlier-month bill changes.</div>
+              <input id="billBooks" type="file" accept=".xlsx,.xls">
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div class="controls">
+        <button id="analyze" type="button">Process &amp; Calculate</button>
+      </div>
+      <div id="dependencyNotice" class="notice warning hidden"></div>
+      <div id="inputStatus" aria-live="polite"></div>
+    </section>
+
+    <section id="resultsCard" class="card hidden">
+      <div class="section-heading">
+        <div class="step">2</div>
+        <div>
+          <h2>Calculation results and validations</h2>
+          <p class="subtext">The latest patient list is applied automatically to every uploaded report month.</p>
+        </div>
+      </div>
+      <div id="resultNotices"></div>
+      <div id="metrics" class="summary-grid"></div>
+      <h3>Patients and fee by class</h3>
+      <div id="summaryTable"></div>
+      <h3>Monthly totals</h3>
+      <div id="monthlyTotalsTable"></div>
+      <details class="disclosure">
+        <summary>Matched patient details (Month, Patient Key, Place of Service, Class, Counted)</summary>
+        <div id="patientTable"></div>
+      </details>
+      <h3>Validation and warnings</h3>
+      <div id="validationTable"></div>
+      <div class="actions">
+        <button id="downloadWorkings" type="button">Download Workings Excel</button>
+        <button id="downloadQbo" type="button" class="secondary" disabled>Download QuickBooks Files</button>
+      </div>
+      <p class="footnote">The workbook contains Summary, Monthly Totals, Matched Patients, and Validation worksheets.</p>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+
+    const RATE = 40;
+    const BILL_HEADERS = [
+      "S.No", "QbId", "Bill No", "Vendor", "AP Account", "Bill Date", "Due Date", "Terms",
+      "Mailing Address Line 1", "Mailing Address Line 2", "Mailing Address Line 3",
+      "Mailing Address City", "Mailing Address Postal Code", "Mailing Address Country",
+      "Mailing Address State", "Memo", "Category Account", "Category Description",
+      "Category Line Amount", "Category Billable Status", "Category Markup Percent",
+      "Category Markup Value", "Category Customer", "Category Class", "Category Taxable",
+      "Product/Service", "Product/Service Expense Account", "Product/Service Description",
+      "Product/Service Quantity", "Product/Service Rate", "Product/Service Amount",
+      "Product/Service Taxable", "Product/Service Billable Status",
+      "Product/Service Markup Percent", "Product/Service Markup Value",
+      "Billable Customer:Product/Service", "Product/Service Class", "Location",
+      "Currency Code", "Exchange Rate", "Linked TransactionId", "Linked Transaction Type"
+    ];
+    const CLASS_ORDER = [
+      "CT Rheumatology Danbury", "CT Rheumatology Southbury", "CT Rheumatology Southington",
+      "Eastern Rheumatology", "Fire Mesa ID", "Fire Mesa Rheumatology", "Mountain View",
+      "Shadow Lane Neurology", "North Vista", "Rainbow Rheumatology", "Reno Rheumatology",
+      "Shadow lane Rheumatology", "South Carolina Rheumatology", "Centennial Hills",
+      "UNIVERSITY MEDICAL CENTER", "VALLEY HOSPITAL MEDICAL CENTER",
+      "10 NV Fire Mesa Pain Management"
+    ];
+    const EXPLICIT_MAPPING = new Map([
+      ["02 Rheumatology Shadow Ln", "Shadow lane Rheumatology"],
+      ["Rheumatology Shadow Ln", "Shadow lane Rheumatology"],
+      ["10 Rheumatology Shadow Ln", "Shadow lane Rheumatology"],
+      ["02 South Carolina Rheumatology", "South Carolina Rheumatology"],
+      ["10 Eastern Rheumatology", "Eastern Rheumatology"],
+      ["10 Fire Mesa ID", "Fire Mesa ID"],
+      ["10 Fire Mesa Rheumatology", "Fire Mesa Rheumatology"],
+      ["10 Rainbow Rheumatology", "Rainbow Rheumatology"],
+      ["10 Reno Rheumatology", "Reno Rheumatology"],
+      ["Neurology Shadow Ln", "Shadow Lane Neurology"],
+      ["Neurology Shadow Ln - MCR - Hyson", "Shadow Lane Neurology"],
+      ["02 CT Rheumatology Southington", "CT Rheumatology Southington"],
+      ["10 NV Fire Mesa Pain Management", "10 NV Fire Mesa Pain Management"],
+      ["CT Rheumatology Roseff", "CT Rheumatology Roseff"]
+    ]);
+    const KNOWN_PLACES = new Set([
+      ...EXPLICIT_MAPPING.keys(),
+      "CT Rheumatology Danbury", "CT Rheumatology Southbury", "CT Rheumatology Southington",
+      "Centennial Hills", "Eastern Rheumatology", "Fire Mesa ID", "Fire Mesa Rheumatology",
+      "Mountain View", "North Vista", "Rainbow Rheumatology", "Reno Rheumatology",
+      "South Carolina Rheumatology", "UNIVERSITY MEDICAL CENTER",
+      "VALLEY HOSPITAL MEDICAL CENTER", "10 NV Fire Mesa Pain Management",
+      "CT Rheumatology Roseff", "Shadow Lane Neurology", "Shadow lane Rheumatology",
+      "Rheumatology Shadow Ln", "Neurology Shadow Ln", "Neurology Shadow Ln - MCR - Hyson"
+    ]);
+
+    const state = {
+      reports: [],
+      patientKeys: new Set(),
+      patientListRecords: 0,
+      invalidPatientNames: 0,
+      newPlaces: [],
+      summaries: [],
+      matchedRows: [],
+      validations: [],
+      invoiceHeaders: null,
+      billHeaders: null,
+      invoiceBooks: null,
+      billBooks: null,
+      processed: false
+    };
+
+    const $ = id => document.getElementById(id);
+    const esc = value => String(value == null ? "" : value).replace(/[&<>"']/g, ch => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    })[ch]);
+    const money = value => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(value);
+    const monthKey = (year, month) => `${year}-${String(month).padStart(2, "0")}`;
+    const monthName = key => {
+      const [year, month] = key.split("-").map(Number);
+      return new Date(Date.UTC(year, month - 1, 1)).toLocaleString("en-US", { month: "short", timeZone: "UTC" });
+    };
+    const monthYear = key => `${monthName(key)} ${key.slice(0, 4)}`;
+    const qboNumber = key => `ENCOUNTER FEE ${key.replace("-", "")}`;
+    const endOfMonth = key => {
+      const [year, month] = key.split("-").map(Number);
+      return `${year}-${String(month).padStart(2, "0")}-${new Date(Date.UTC(year, month, 0)).getUTCDate()}`;
+    };
+    const numberValue = value => {
+      if (typeof value === "number") return value;
+      const text = String(value == null ? "" : value).trim();
+      if (!text) return null;
+      const negative = /^\(.*\)$/.test(text);
+      const parsed = Number(text.replace(/[,$\s()]/g, ""));
+      return Number.isFinite(parsed) ? (negative ? -Math.abs(parsed) : parsed) : null;
+    };
+
+    function showNotice(container, type, message, list) {
+      const items = list && list.length
+        ? `<ul>${list.map(item => `<li>${esc(item)}</li>`).join("")}</ul>`
+        : "";
+      container.innerHTML = `<div class="notice ${type}">${esc(message)}${items}</div>`;
+    }
+
+    function fileArray(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error(`Could not read ${file.name}: ${reader.error ? reader.error.message : "file read failed"}`));
+        reader.readAsArrayBuffer(file);
+      });
+    }
+
+    async function readWorkbook(file) {
+      if (!window.XLSX) throw new Error("SheetJS did not load. Connect to the internet to load the required workbook library, then reload this page.");
+      const data = await fileArray(file);
+      return XLSX.read(data, { type: "array", cellDates: false });
+    }
+
+    function firstSheetRows(workbook) {
+      const name = workbook.SheetNames[0];
+      if (!name) throw new Error("Workbook contains no worksheets.");
+      return XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, defval: "", raw: false });
+    }
+
+    function normalizedHeader(value) {
+      return String(value == null ? "" : value).trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+    }
+
+    function findHeaderIndex(rows, required) {
+      for (let i = 0; i < Math.min(rows.length, 10); i += 1) {
+        const headers = rows[i].map(normalizedHeader);
+        if (required.every(name => headers.includes(normalizedHeader(name)))) return i;
+      }
+      return -1;
+    }
+
+
+    function key(first, last) {
+      return `${first == null ? "" : first}${last == null ? "" : last}`
+        .replace(/[.,\-/ ]/g, "")
+        .toUpperCase();
+    }
+
+    function parsePatientListRows(rows, fileName) {
+      if (!rows.length) throw new Error(`${fileName}: patient list is empty.`);
+      let headerIndex = -1;
+      let header = [];
+      let kind = "";
+
+      for (let i = 0; i < Math.min(rows.length, 12); i += 1) {
+        const current = rows[i].map(normalizedHeader);
+        const firstIndex = current.findIndex(x => ["firstname", "patientfirstname", "patientfirst"].includes(x));
+        const lastIndex = current.findIndex(x => ["lastname", "patientlastname", "patientlast"].includes(x));
+        const patientNameIndex = current.indexOf("patientname");
+        if (firstIndex >= 0 && lastIndex >= 0) {
+          headerIndex = i;
+          header = rows[i];
+          kind = "athena";
+          break;
+        }
+        if (patientNameIndex >= 0) {
+          headerIndex = i;
+          header = rows[i];
+          kind = "patientlist";
+          break;
+        }
+      }
+
+      if (headerIndex < 0) {
+        for (let i = 0; i < Math.min(rows.length, 12); i += 1) {
+          const current = rows[i].map(normalizedHeader);
+          const firstIndex = current.indexOf("first");
+          const lastIndex = current.indexOf("last");
+          if (firstIndex >= 0 && lastIndex >= 0) {
+            headerIndex = i;
+            header = rows[i];
+            kind = "athena";
+            break;
+          }
+        }
+      }
+      if (headerIndex < 0) {
+        throw new Error(`${fileName}: cannot find Athena first/last-name headers or a Patient Name header.`);
+      }
+
+      const h = header.map(normalizedHeader);
+      const firstIndex = h.findIndex(x => ["firstname", "patientfirstname", "patientfirst", "first"].includes(x));
+      const lastIndex = h.findIndex(x => ["lastname", "patientlastname", "patientlast", "last"].includes(x));
+      const patientNameIndex = h.indexOf("patientname");
+      const keys = new Set();
+      let records = 0;
+      let invalidNames = 0;
+      for (let rowIndex = headerIndex + 1; rowIndex < rows.length; rowIndex += 1) {
+        const row = rows[rowIndex];
+        if (!row.some(value => String(value == null ? "" : value).trim())) continue;
+        records += 1;
+        let value;
+        if (kind === "patientlist") {
+          const fullName = String(row[patientNameIndex] == null ? "" : row[patientNameIndex]);
+          if (!fullName.trim()) {
+            invalidNames += 1;
+            continue;
+          }
+          const comma = fullName.indexOf(",");
+          const last = comma >= 0 ? fullName.slice(0, comma) : "";
+          const first = comma >= 0 ? fullName.slice(comma + 1) : fullName;
+          value = key(first, last);
+        } else {
+          const first = String(row[firstIndex] == null ? "" : row[firstIndex]);
+          const last = String(row[lastIndex] == null ? "" : row[lastIndex]);
+          if (!first.trim() && !last.trim()) {
+            invalidNames += 1;
+            continue;
+          }
+          value = key(row[firstIndex], row[lastIndex]);
+        }
+        if (value) keys.add(value);
+        else invalidNames += 1;
+      }
+      if (!keys.size) throw new Error(`${fileName}: no non-empty patient name keys were found.`);
+      return { keys, records, invalidNames };
+    }
+
+    async function readPatientList(file) {
+      const workbook = await readWorkbook(file);
+      const rows = firstSheetRows(workbook);
+      return parsePatientListRows(rows, file.name);
+    }
+
+    function parseReportTitle(rawTitle, fileName) {
+      const title = String(rawTitle == null ? "" : rawTitle).split(/\r?\n/).pop().trim();
+      if (/^Post Month\s+/i.test(title)) {
+        throw new Error(`${fileName}: rejected “${title}”. SOP requires an All Post Months pull.`);
+      }
+      if (!/^All Post Months\b/i.test(title)) {
+        throw new Error(`${fileName}: title must start with “All Post Months”; found “${title || "(blank)"}”.`);
+      }
+      const match = title.match(/Post Date between\s+(\d{1,2})\/(\d{1,2})\/(\d{4})\s+and\s+(\d{1,2})\/(\d{1,2})\/(\d{4})/i);
+      if (!match) throw new Error(`${fileName}: All Post Months title has no readable post-date range.`);
+      const start = { month: Number(match[1]), day: Number(match[2]), year: Number(match[3]) };
+      const end = { month: Number(match[4]), day: Number(match[5]), year: Number(match[6]) };
+      const startDate = new Date(Date.UTC(start.year, start.month - 1, start.day));
+      const endDate = new Date(Date.UTC(end.year, end.month - 1, end.day));
+      if (startDate.getUTCFullYear() !== start.year || startDate.getUTCMonth() !== start.month - 1 ||
+          startDate.getUTCDate() !== start.day || endDate.getUTCFullYear() !== end.year ||
+          endDate.getUTCMonth() !== end.month - 1 || endDate.getUTCDate() !== end.day) {
+        throw new Error(`${fileName}: title contains an invalid date range.`);
+      }
+      const expectedLastDay = new Date(Date.UTC(start.year, start.month, 0)).getUTCDate();
+      if (start.day !== 1 || start.month !== end.month || start.year !== end.year || end.day !== expectedLastDay) {
+        throw new Error(`${fileName}: report range must be the full named month (1st through ${expectedLastDay}).`);
+      }
+      return monthKey(start.year, start.month);
+    }
+
+    function monthFromFileName(fileName) {
+      const base = fileName.replace(/\.[^.]+$/, "");
+      const monthNames = {
+        jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
+        may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8, sep: 9,
+        sept: 9, september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12
+      };
+      const named = base.match(/\b(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)[\s._-]*(20\d{2}|\d{2})(?=$|[^0-9])/i);
+      if (named) {
+        const month = monthNames[named[1].toLowerCase()];
+        const year = Number(named[2]) < 100 ? 2000 + Number(named[2]) : Number(named[2]);
+        return monthKey(year, month);
+      }
+      const numeric = base.match(/\b(20\d{2})[-_. ](0?[1-9]|1[0-2])(?=$|[^0-9])/);
+      if (numeric) return monthKey(Number(numeric[1]), Number(numeric[2]));
+      return null;
+    }
+
+    function parseReportDate(value) {
+      if (value instanceof Date && !Number.isNaN(value.getTime())) {
+        return new Date(Date.UTC(value.getFullYear(), value.getMonth(), value.getDate()));
+      }
+      if (typeof value === "number" && window.XLSX && XLSX.SSF) {
+        const parts = XLSX.SSF.parse_date_code(value);
+        if (parts) return new Date(Date.UTC(parts.y, parts.m - 1, parts.d));
+      }
+      const text = String(value == null ? "" : value).trim();
+      if (!text) return null;
+      if (/^\d+(?:\.\d+)?$/.test(text) && window.XLSX && XLSX.SSF) {
+        const parts = XLSX.SSF.parse_date_code(Number(text));
+        if (parts) return new Date(Date.UTC(parts.y, parts.m - 1, parts.d));
+      }
+      const mdy = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (mdy) {
+        const month = Number(mdy[1]);
+        const day = Number(mdy[2]);
+        const year = Number(mdy[3]);
+        const date = new Date(Date.UTC(year, month - 1, day));
+        if (date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day) return date;
+        return null;
+      }
+      const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/);
+      if (iso) {
+        const year = Number(iso[1]);
+        const month = Number(iso[2]);
+        const day = Number(iso[3]);
+        const date = new Date(Date.UTC(year, month - 1, day));
+        if (date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day) return date;
+        return null;
+      }
+      return null;
+    }
+
+    function findColumn(headers, name) {
+      return headers.findIndex(value => String(value == null ? "" : value).trim() === name);
+    }
+
+    async function readReport(file) {
+      const workbook = await readWorkbook(file);
+      const rows = firstSheetRows(workbook);
+      const titleValue = rows[0] && rows[0][0];
+      const month = parseReportTitle(titleValue, file.name);
+      const namedMonth = monthFromFileName(file.name);
+      if (namedMonth && namedMonth !== month) {
+        throw new Error(`${file.name}: filename identifies ${monthYear(namedMonth)}, but the All Post Months title covers ${monthYear(month)}.`);
+      }
+      let headerIndex = -1;
+      for (let i = 0; i < Math.min(rows.length, 6); i += 1) {
+        if (rows[i].some(value => String(value == null ? "" : value).trim() === "LName")) {
+          headerIndex = i;
+          break;
+        }
+      }
+      if (headerIndex < 0) throw new Error(`${file.name}: no LName header found in the first six rows.`);
+      const headers = rows[headerIndex].map(value => String(value == null ? "" : value).trim());
+      const lnameIndex = findColumn(headers, "LName");
+      const fnameIndex = findColumn(headers, "FName");
+      const placeIndex = findColumn(headers, "Place of Service Descr");
+      const postDateIndex = findColumn(headers, "Post Date");
+      const missing = [];
+      if (lnameIndex < 0) missing.push("LName");
+      if (fnameIndex < 0) missing.push("FName");
+      if (placeIndex < 0) missing.push("Place of Service Descr");
+      if (postDateIndex < 0) missing.push("Post Date");
+      if (missing.length) throw new Error(`${file.name}: required columns are missing: ${missing.join(", ")}.`);
+      const records = [];
+      const invalid = [];
+      let missingNameRows = 0;
+      const periodStart = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 1));
+      const periodEnd = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0));
+      for (let i = headerIndex + 1; i < rows.length; i += 1) {
+        const row = rows[i];
+        const first = String(row[fnameIndex] == null ? "" : row[fnameIndex]);
+        const last = String(row[lnameIndex] == null ? "" : row[lnameIndex]);
+        if (!first.trim() && !last.trim()) {
+          missingNameRows += 1;
+          continue;
+        }
+        const patientKey = key(first, last);
+        const place = String(row[placeIndex] == null ? "" : row[placeIndex]).trim();
+        const postDateValue = row[postDateIndex];
+        const postDate = parseReportDate(postDateValue);
+        if (!patientKey || !place || !postDate || postDate < periodStart || postDate > periodEnd) {
+          const problems = [];
+          if (!patientKey) problems.push("name produces an empty key");
+          if (!place) problems.push("Place of Service Descr is blank");
+          if (!postDate) problems.push(`Post Date is blank or invalid (“${String(postDateValue == null ? "" : postDateValue)}”)`);
+          else if (postDate < periodStart || postDate > periodEnd) problems.push(`Post Date ${String(postDateValue)} is outside ${monthYear(month)}`);
+          invalid.push(`row ${i + 1}: ${problems.join(", ")}`);
+          continue;
+        }
+        records.push({ month, first, last, key: patientKey, place, rowNumber: i + 1 });
+      }
+      if (invalid.length) throw new Error(`${file.name}: ${invalid.length} report row(s) require correction: ${invalid.slice(0, 12).join("; ")}${invalid.length > 12 ? "; more omitted" : ""}.`);
+      return {
+        fileName: file.name, month, records, title: String(titleValue == null ? "" : titleValue),
+        missingNameRows
+      };
+    }
+
+    function getProposedClass(place) {
+      if (EXPLICIT_MAPPING.has(place)) return EXPLICIT_MAPPING.get(place);
+      if (KNOWN_PLACES.has(place)) return place;
+      const prefix = place.match(/^(02|10)\s+(.+)$/);
+      return prefix ? prefix[2].trim() : place;
+    }
+
+    function determineNewPlaces(reports) {
+      const places = new Set(reports.flatMap(report => report.records.map(record => record.place)));
+      return Array.from(places).filter(place => !KNOWN_PLACES.has(place))
+        .sort((a, b) => a.localeCompare(b))
+        .map(place => ({ place, proposed: getProposedClass(place) }));
+    }
+
+
+
+
+
+
+
+
+    function mapClass(place) {
+      return getProposedClass(place);
+    }
+
+    function buildWorkingData() {
+      const matched = [];
+      const unique = new Set();
+      const duplicatesByMonth = new Map();
+      for (const report of state.reports) {
+        for (const record of report.records) {
+          if (!state.patientKeys.has(record.key)) continue;
+          const className = mapClass(record.place);
+          const uniqueKey = `${report.month}\u0000${record.key}\u0000${className}`;
+          const counted = !unique.has(uniqueKey);
+          if (!counted) duplicatesByMonth.set(report.month, (duplicatesByMonth.get(report.month) || 0) + 1);
+          unique.add(uniqueKey);
+          matched.push({
+            month: report.month, key: record.key, place: record.place, className, counted
+          });
+        }
+      }
+      const counts = new Map();
+      for (const row of matched) {
+        if (!row.counted) continue;
+        const composite = `${row.month}\u0000${row.className}`;
+        counts.set(composite, (counts.get(composite) || 0) + 1);
+      }
+      const summaries = [];
+      const months = Array.from(new Set(state.reports.map(report => report.month))).sort();
+      for (const month of months) {
+        const classes = Array.from(new Set(matched.filter(row => row.month === month).map(row => row.className)));
+        for (const className of orderedClasses(classes)) {
+          const patients = counts.get(`${month}\u0000${className}`) || 0;
+          summaries.push({ month, className, patients, fee: patients * RATE });
+        }
+      }
+      state.matchedRows = matched;
+      state.summaries = summaries;
+      state.processed = true;
+      validateWorkingData();
+      state.validations = [];
+      for (const report of state.reports) {
+        state.validations.push({
+          check: `Report title and post-date range — ${monthYear(report.month)}`,
+          status: "Passed",
+          details: `${report.fileName}: All Post Months title covers the full calendar month.`
+        });
+        state.validations.push({
+          check: `Required report columns — ${monthYear(report.month)}`,
+          status: "Passed",
+          details: `${report.fileName}: LName, FName, Place of Service Descr, and Post Date are present.`
+        });
+        if (report.missingNameRows) {
+          state.validations.push({
+            check: `Missing patient names — ${monthYear(report.month)}`,
+            status: "Warning",
+            details: `${report.missingNameRows} row(s) with both first and last names blank were dropped.`
+          });
+        }
+        if (!matched.some(row => row.month === report.month)) {
+          state.validations.push({
+            check: `340B patient matching — ${monthYear(report.month)}`,
+            status: "Warning",
+            details: "No report patients matched the latest patient list."
+          });
+        }
+        const duplicateCount = duplicatesByMonth.get(report.month) || 0;
+        if (duplicateCount) {
+          state.validations.push({
+            check: `Duplicate patient/class combinations — ${monthYear(report.month)}`,
+            status: "Warning",
+            details: `${duplicateCount} duplicate row(s) were retained in details but not counted more than once.`
+          });
+        }
+      }
+      state.validations.push({
+        check: "Patient-list names",
+        status: state.invalidPatientNames ? "Warning" : "Passed",
+        details: state.invalidPatientNames
+          ? `${state.invalidPatientNames} patient-list row(s) with blank or invalid names were ignored. ${state.patientListRecords.toLocaleString("en-US")} record(s) were read.`
+          : `${state.patientListRecords.toLocaleString("en-US")} record(s) read; ${state.patientKeys.size.toLocaleString("en-US")} unique matching key(s).`
+      });
+      for (const entry of state.newPlaces) {
+        state.validations.push({
+          check: "New place-of-service name",
+          status: "Warning",
+          details: `${entry.place} → automatically mapped to ${mapClass(entry.place)}.`
+        });
+      }
+      for (const month of months) {
+        const monthSummary = summaries.filter(row => row.month === month);
+        const patients = monthSummary.reduce((sum, row) => sum + row.patients, 0);
+        const fees = monthSummary.reduce((sum, row) => sum + row.fee, 0);
+        state.validations.push({
+          check: `Monthly totals — ${monthYear(month)}`,
+          status: fees === patients * RATE ? "Passed" : "Error",
+          details: `${patients} unique patient/class count(s) × $${RATE} = ${money(fees)}.`
+        });
+      }
+      return { summaries, matched, months };
+    }
+
+    function validateWorkingData() {
+      const months = new Set(state.reports.map(report => report.month));
+      for (const month of months) {
+        const countedRows = state.matchedRows.filter(row => row.month === month && row.counted).length;
+        const summary = state.summaries.filter(row => row.month === month);
+        const summaryPatients = summary.reduce((sum, row) => sum + row.patients, 0);
+        const summaryFees = summary.reduce((sum, row) => sum + row.fee, 0);
+        if (countedRows !== summaryPatients) {
+          throw new Error(`${monthYear(month)} matched-patient rows do not reconcile to the class patient count.`);
+        }
+        if (summaryFees !== summaryPatients * RATE || summaryFees % RATE !== 0) {
+          throw new Error(`${monthYear(month)} fee total does not reconcile to patient count × $40.`);
+        }
+      }
+    }
+
+    function compareClasses(a, b) {
+      const rank = new Map(CLASS_ORDER.map((value, index) => [value, index]));
+      const ar = rank.has(a) ? rank.get(a) : Number.MAX_SAFE_INTEGER;
+      const br = rank.has(b) ? rank.get(b) : Number.MAX_SAFE_INTEGER;
+      if (ar !== br) return ar - br;
+      return a.localeCompare(b);
+    }
+
+    function orderedClasses(classes) {
+      return classes.sort(compareClasses);
+    }
+
+
+
+
+    function renderResults() {
+      if (!state.processed) return;
+      const totals = new Map();
+      const patientTotals = new Map();
+      for (const row of state.summaries) {
+        totals.set(row.month, (totals.get(row.month) || 0) + row.fee);
+        patientTotals.set(row.month, (patientTotals.get(row.month) || 0) + row.patients);
+      }
+      const months = state.reports.map(report => report.month).sort();
+      const latestMonth = months[months.length - 1];
+      const overallPatients = Array.from(patientTotals.values()).reduce((sum, value) => sum + value, 0);
+      const overallFee = Array.from(totals.values()).reduce((sum, value) => sum + value, 0);
+      $("metrics").innerHTML = `
+        <div class="metric"><span class="label">Reports processed</span><strong>${state.reports.length}</strong></div>
+        <div class="metric"><span class="label">Patient-list records</span><strong>${state.patientListRecords.toLocaleString("en-US")}</strong></div>
+        <div class="metric"><span class="label">Matched patient-class counts</span><strong>${overallPatients.toLocaleString("en-US")}</strong></div>
+        <div class="metric"><span class="label">Latest report month</span><strong>${esc(monthYear(latestMonth))}</strong></div>
+        <div class="metric"><span class="label">Overall fee total</span><strong>${money(overallFee)}</strong></div>`;
+
+      $("summaryTable").innerHTML = makeTable(
+        ["Month", "Class", "Unique Patients", "Fee ($40)"],
+        state.summaries.map(row => [
+          monthYear(row.month), row.className, row.patients.toLocaleString("en-US"), money(row.fee)
+        ]),
+        [2, 3]
+      );
+      $("monthlyTotalsTable").innerHTML = makeTable(
+        ["Month", "Total Patients", "Total Encounter Fee"],
+        months.map(month => [
+          monthYear(month),
+          (patientTotals.get(month) || 0).toLocaleString("en-US"),
+          money(totals.get(month) || 0)
+        ]),
+        [1, 2]
+      );
+      const patientRows = state.matchedRows.map(row => [
+        monthYear(row.month), row.key, row.place, row.className,
+        row.counted ? "Yes" : "No"
+      ]);
+      $("patientTable").innerHTML = makeTable(["Month", "Patient key", "Place of Service", "Class", "Counted"], patientRows);
+      $("validationTable").innerHTML = makeTable(
+        ["Validation", "Status", "Details"],
+        state.validations.map(item => [item.check, item.status, item.details])
+      );
+      $("downloadWorkings").disabled = false;
+      $("downloadQbo").disabled = false;
+    }
+
+    function makeTable(headers, rows, numericColumns) {
+      const numeric = new Set(numericColumns || []);
+      if (!rows.length) return `<div class="notice info">No rows to display.</div>`;
+      return `<div class="table-wrap"><table><thead><tr>${headers.map((header, i) => `<th class="${numeric.has(i) ? "num" : ""}">${esc(header)}</th>`).join("")}</tr></thead><tbody>${rows.map(row =>
+        `<tr>${row.map((cell, i) => `<td class="${numeric.has(i) ? "num" : ""}">${esc(cell)}</td>`).join("")}</tr>`
+      ).join("")}</tbody></table></div>`;
+    }
+
+
+
+
+
+
+
+
+
+
+    function workingsWorkbook() {
+      const workbook = XLSX.utils.book_new();
+      const summaryRows = [["Month", "Class", "Unique Patients", "Fee ($40)"]];
+      for (const item of state.summaries) {
+        summaryRows.push([monthYear(item.month), item.className, item.patients, item.fee]);
+      }
+      const summary = XLSX.utils.aoa_to_sheet(summaryRows);
+      summary["!cols"] = [{ wch: 18 }, { wch: 42 }, { wch: 18 }, { wch: 16 }];
+      for (let row = 1; row < summaryRows.length; row += 1) {
+        const cell = summary[XLSX.utils.encode_cell({ r: row, c: 3 })];
+        if (cell) cell.z = "$#,##0.00";
+      }
+      XLSX.utils.book_append_sheet(workbook, summary, "Summary");
+
+      const totalsRows = [["Month", "Total Patients", "Total Encounter Fee"]];
+      const months = state.reports.map(report => report.month).sort();
+      for (const month of months) {
+        const rows = state.summaries.filter(item => item.month === month);
+        const patients = rows.reduce((sum, item) => sum + item.patients, 0);
+        const fee = rows.reduce((sum, item) => sum + item.fee, 0);
+        totalsRows.push([monthYear(month), patients, fee]);
+      }
+      const totalsSheet = XLSX.utils.aoa_to_sheet(totalsRows);
+      totalsSheet["!cols"] = [{ wch: 18 }, { wch: 18 }, { wch: 24 }];
+      for (let row = 1; row < totalsRows.length; row += 1) {
+        const cell = totalsSheet[XLSX.utils.encode_cell({ r: row, c: 2 })];
+        if (cell) cell.z = "$#,##0.00";
+      }
+      XLSX.utils.book_append_sheet(workbook, totalsSheet, "Monthly Totals");
+
+      const patients = [["Month", "Patient key", "Place of Service", "Class", "Counted"]];
+      for (const row of state.matchedRows) patients.push([monthYear(row.month), row.key, row.place, row.className, row.counted ? "Yes" : "No"]);
+      const matched = XLSX.utils.aoa_to_sheet(patients);
+      matched["!cols"] = [{ wch: 18 }, { wch: 24 }, { wch: 42 }, { wch: 42 }, { wch: 12 }];
+      XLSX.utils.book_append_sheet(workbook, matched, "Matched Patients");
+
+      const validationRows = [["Validation", "Status", "Details"]];
+      for (const item of state.validations) {
+        validationRows.push([item.check, item.status, item.details]);
+      }
+      const validation = XLSX.utils.aoa_to_sheet(validationRows);
+      validation["!cols"] = [{ wch: 42 }, { wch: 14 }, { wch: 90 }];
+      XLSX.utils.book_append_sheet(workbook, validation, "Validation");
+      return workbook;
+    }
+
+    function templateHeaders(rows, fileName, transactionHeader, expectedCount) {
+      const headerIndex = findHeaderIndex(rows, ["S.No", "QbId", transactionHeader]);
+      if (headerIndex < 0) {
+        throw new Error(`${fileName}: cannot find a header row containing S.No, QbId, and ${transactionHeader}.`);
+      }
+      const headers = rows[headerIndex].map(value => String(value == null ? "" : value).trim());
+      if (headers.length !== expectedCount) {
+        throw new Error(`${fileName}: expected ${expectedCount} columns, found ${headers.length}.`);
+      }
+      if (headers[0] !== "S.No" || headers[1] !== "QbId" || headers[2] !== transactionHeader) {
+        throw new Error(`${fileName}: the first columns must be S.No, QbId, and ${transactionHeader}, in that order.`);
+      }
+      return headers;
+    }
+
+    async function loadTemplate(file, type) {
+      const rows = firstSheetRows(await readWorkbook(file));
+      if (type === "bill") {
+        const headers = templateHeaders(rows, file.name, "Bill No", BILL_HEADERS.length);
+        const mismatch = headers.findIndex((value, index) => value !== BILL_HEADERS[index]);
+        if (mismatch >= 0) {
+          throw new Error(`${file.name}: bill header at column ${mismatch + 1} must be “${BILL_HEADERS[mismatch]}”, found “${headers[mismatch] || "(blank)"}”.`);
+        }
+        return headers;
+      }
+
+      const headers = templateHeaders(rows, file.name, "Invoice No", 108);
+      const required = [
+        "Customer", "Billing Address Line 1", "Shipping Address Line 1", "Invoice Date", "Due Date",
+        "Memo", "Message displayed on invoice", "Product/Service", "Product/Service Description",
+        "Product/Service Quantity", "Product/Service Rate", "Product/Service Amount",
+        "Product/Service Taxable", "Product/Service Class", "Apply Tax After Discount",
+        "Currency Code", "Print Status", "Email Status", "Balance"
+      ];
+      const missing = required.filter(header => !headers.includes(header));
+      if (headers[106] !== "Payment Status" || headers[107] !== "Balance") {
+        throw new Error(`${file.name}: the 108-column invoice template must end with Payment Status, Balance.`);
+      }
+      if (missing.length) {
+        throw new Error(`${file.name}: invoice template lacks required columns: ${missing.join(", ")}.`);
+      }
+      return headers;
+    }
+
+    function invoiceHeadersForBooks(rows, fileName) {
+      const headerIndex = findHeaderIndex(rows, ["S.No", "QbId", "Invoice No"]);
+      if (headerIndex < 0) throw new Error(`${fileName}: cannot locate invoice export headers (S.No, QbId, Invoice No).`);
+      return { headerIndex, headers: rows[headerIndex].map(value => String(value == null ? "" : value).trim()) };
+    }
+
+    function billHeadersForBooks(rows, fileName) {
+      const headerIndex = findHeaderIndex(rows, ["S.No", "QbId", "Bill No"]);
+      if (headerIndex < 0) throw new Error(`${fileName}: cannot locate bill export headers (S.No, QbId, Bill No).`);
+      return { headerIndex, headers: rows[headerIndex].map(value => String(value == null ? "" : value).trim()) };
+    }
+
+    function bookClassToWorking(value) {
+      const normalized = value.trim().toLowerCase();
+      if (normalized === "shadow lane rheumatology") return "Shadow lane Rheumatology";
+      if (normalized === "nv fire mesa pain management") return "10 NV Fire Mesa Pain Management";
+      if (normalized === "valley hospital medical centre" || normalized === "valley hospital medical center") {
+        return "VALLEY HOSPITAL MEDICAL CENTER";
+      }
+      return value;
+    }
+
+    function parseBookRows(rows, headers, kind, fileName) {
+      const transactionName = kind === "invoice" ? "Invoice No" : "Bill No";
+      const className = kind === "invoice" ? "Product/Service Class" : "Category Class";
+      const amountName = kind === "invoice" ? "Product/Service Amount" : "Category Line Amount";
+      const qbidIndex = headers.indexOf("QbId");
+      const transactionIndex = headers.indexOf(transactionName);
+      const classIndex = headers.indexOf(className);
+      const amountIndex = headers.indexOf(amountName);
+      const dateIndex = headers.indexOf(kind === "invoice" ? "Invoice Date" : "Bill Date");
+      const missing = [];
+      if (qbidIndex < 0) missing.push("QbId");
+      if (transactionIndex < 0) missing.push(transactionName);
+      if (classIndex < 0) missing.push(className);
+      if (amountIndex < 0) missing.push(amountName);
+      if (missing.length) throw new Error(`${fileName}: books export is missing required columns: ${missing.join(", ")}.`);
+
+      const entries = [];
+      const errors = [];
+      for (let i = 1; i < rows.length; i += 1) {
+        const row = rows[i];
+        const transactionNo = String(row[transactionIndex] == null ? "" : row[transactionIndex]).trim();
+        if (!transactionNo) continue;
+        const classValue = String(row[classIndex] == null ? "" : row[classIndex]).trim();
+        const amount = numberValue(row[amountIndex]);
+        if (!classValue || amount === null) {
+          errors.push(`row ${i + 1}: transaction “${transactionNo}” has a blank class or invalid ${amountName}`);
+          continue;
+        }
+
+        const qbid = String(row[qbidIndex] == null ? "" : row[qbidIndex]).trim();
+        const monthMatch = transactionNo.match(/(\d{4})(\d{2})$/);
+        let month = monthMatch ? monthKey(Number(monthMatch[1]), Number(monthMatch[2])) : "";
+        if (!month && dateIndex >= 0) {
+          const date = parseReportDate(row[dateIndex]);
+          if (date) month = monthKey(date.getUTCFullYear(), date.getUTCMonth() + 1);
+        }
+        if (!month || Number(month.slice(5)) < 1 || Number(month.slice(5)) > 12) {
+          errors.push(`row ${i + 1}: could not determine the month from transaction “${transactionNo}”`);
+          continue;
+        }
+        entries.push({
+          kind, month, transactionNo, qbid, className: classValue,
+          workingClass: bookClassToWorking(classValue), amount
+        });
+      }
+      if (errors.length) {
+        throw new Error(`${fileName}: ${errors.length} row(s) need correction: ${errors.slice(0, 10).join("; ")}${errors.length > 10 ? "; more omitted" : ""}.`);
+      }
+      const byMonth = new Map();
+      for (const entry of entries) {
+        if (!byMonth.has(entry.month)) byMonth.set(entry.month, []);
+        byMonth.get(entry.month).push(entry);
+      }
+      for (const [month, list] of byMonth) {
+        const transactions = new Set(list.map(item => item.transactionNo));
+        if (transactions.size > 1) {
+          throw new Error(`${fileName}: multiple ${kind} transactions exist for ${monthYear(month)} (${Array.from(transactions).join(", ")}).`);
+        }
+      }
+      return entries;
+    }
+
+    async function loadBooks(file, kind) {
+      const rows = firstSheetRows(await readWorkbook(file));
+      const result = kind === "invoice"
+        ? invoiceHeadersForBooks(rows, file.name)
+        : billHeadersForBooks(rows, file.name);
+      return parseBookRows(rows.slice(result.headerIndex), result.headers, kind, file.name);
+    }
+
+    function bookClassForTarget(className, kind) {
+      if (className === "Shadow lane Rheumatology") return "Shadow Lane Rheumatology";
+      if (className === "10 NV Fire Mesa Pain Management") return "NV Fire Mesa Pain Management";
+      if (className === "VALLEY HOSPITAL MEDICAL CENTER") {
+        return kind === "invoice" ? "Valley Hospital Medical Centre" : "VALLEY HOSPITAL MEDICAL CENTER";
+      }
+      return className;
+    }
+
+    function setCell(row, headers, name, value) {
+      const index = headers.indexOf(name);
+      if (index >= 0) row[index] = value;
+    }
+
+    function baseOutputRow(headers) {
+      return Array(headers.length).fill("");
+    }
+
+    function rowsForMonth(month) {
+      return state.summaries.filter(item => item.month === month && item.patients > 0)
+        .sort((a, b) => compareClasses(a.className, b.className));
+    }
+
+    function buildBillRows(month, classes, qbid, transactionNumber, rowOffset) {
+      const headers = state.billHeaders;
+      const date = endOfMonth(month);
+      const memo = `Encounter fee_${monthYear(month)}`;
+      const number = transactionNumber || qboNumber(month);
+      return classes.map((item, index) => {
+        const row = baseOutputRow(headers);
+        setCell(row, headers, "S.No", index + (rowOffset || 0) + 1);
+        setCell(row, headers, "QbId", qbid || "");
+        setCell(row, headers, "Bill No", number);
+        setCell(row, headers, "Vendor", "SAGEBRUSH HEALTH");
+        if (index === 0) {
+          setCell(row, headers, "AP Account", "Accounts Payable (A/P)");
+          setCell(row, headers, "Currency Code", "USD");
+        }
+        setCell(row, headers, "Mailing Address Line 1", "SAGEBRUSH HEALTH");
+        setCell(row, headers, "Bill Date", date);
+        setCell(row, headers, "Due Date", date);
+        setCell(row, headers, "Memo", memo);
+        setCell(row, headers, "Category Account", "60011 Cost of Goods Sold:340B Encounters Fee");
+        setCell(row, headers, "Category Description", `${memo}_${RATE}*${item.patients}`);
+        setCell(row, headers, "Category Line Amount", item.fee);
+        setCell(row, headers, "Category Billable Status", false);
+        setCell(row, headers, "Category Class", bookClassForTarget(item.className, "bill"));
+        return row;
+      });
+    }
+
+    function buildInvoiceRows(month, classes, qbid, transactionNumber, rowOffset) {
+      const headers = state.invoiceHeaders;
+      const date = endOfMonth(month);
+      const memo = `Encounter fee_${monthYear(month)}`;
+      const number = transactionNumber || qboNumber(month);
+      const total = classes.reduce((sum, item) => sum + item.fee, 0);
+      return classes.map((item, index) => {
+        const row = baseOutputRow(headers);
+        setCell(row, headers, "S.No", index + (rowOffset || 0) + 1);
+        setCell(row, headers, "QbId", qbid || "");
+        setCell(row, headers, "Invoice No", number);
+        setCell(row, headers, "Customer", "Healthnomic Partners LLC");
+        setCell(row, headers, "Billing Address Line 1", "Healthnomic Partners LLC");
+        setCell(row, headers, "Shipping Address Line 1", "Healthnomic Partners LLC");
+        setCell(row, headers, "Invoice Date", date);
+        setCell(row, headers, "Due Date", date);
+        setCell(row, headers, "Memo", memo);
+        setCell(row, headers, "Message displayed on invoice", memo);
+        setCell(row, headers, "Product/Service", "Encounter fee");
+        setCell(row, headers, "Product/Service Description", `${memo}_${RATE}*${item.patients}`);
+        setCell(row, headers, "Product/Service Amount", item.fee);
+        setCell(row, headers, "Product/Service Taxable", false);
+        setCell(row, headers, "Product/Service Class", bookClassForTarget(item.className, "invoice"));
+        setCell(row, headers, "Apply Tax After Discount", false);
+        setCell(row, headers, "Currency Code", "USD");
+        setCell(row, headers, "Print Status", true);
+        setCell(row, headers, "Email Status", false);
+        if (index === 0) setCell(row, headers, "Balance", total);
+        return row;
+      });
+    }
+
+    function makeQuickBooksWorkbook(headers, rows, sheetName) {
+      const sheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+      sheet["!cols"] = headers.map(header => ({ wch: Math.max(12, Math.min(42, String(header).length + 2)) }));
+      sheet["!autofilter"] = {
+        ref: XLSX.utils.encode_range({
+          s: { r: 0, c: 0 },
+          e: { r: Math.max(rows.length, 1), c: headers.length - 1 }
+        })
+      };
+      headers.forEach((header, column) => {
+        if (!["Category Line Amount", "Product/Service Amount", "Balance"].includes(header)) return;
+        for (let row = 1; row <= rows.length; row += 1) {
+          const cell = sheet[XLSX.utils.encode_cell({ r: row, c: column })];
+          if (cell && typeof cell.v === "number") cell.z = "$#,##0.00";
+        }
+      });
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, sheet, sheetName);
+      return workbook;
+    }
+
+    function getExistingTransaction(entries, month, kind) {
+      const matches = entries.filter(entry => entry.month === month);
+      if (!matches.length) return null;
+      const transactionNumbers = new Set(matches.map(item => item.transactionNo));
+      if (transactionNumbers.size !== 1) {
+        throw new Error(`${monthYear(month)} has multiple booked ${kind} transactions.`);
+      }
+      const qbid = matches[0].qbid;
+      if (!qbid || matches.some(item => item.qbid !== qbid)) {
+        throw new Error(`${monthYear(month)} ${kind} modification requires the same nonblank QbId on every booked row.`);
+      }
+      return { transactionNo: matches[0].transactionNo, qbid };
+    }
+
+    function monthNeedsModify(month, books) {
+      const calculated = new Map(
+        state.summaries.filter(item => item.month === month)
+          .map(item => [item.className, item.fee])
+      );
+      const bookedByClass = new Map();
+      for (const entry of books.filter(item => item.month === month)) {
+        bookedByClass.set(entry.workingClass, (bookedByClass.get(entry.workingClass) || 0) + entry.amount);
+      }
+      const classes = new Set([
+        ...calculated.keys(),
+        ...Array.from(bookedByClass.keys())
+      ]);
+      for (const className of classes) {
+        if (Math.abs((calculated.get(className) || 0) - (bookedByClass.get(className) || 0)) > 0.005) return true;
+      }
+      return false;
+    }
+
+    function modifyFileName(kind, months) {
+      const prefix = kind === "invoice" ? "Sagebrush_Encounter_Invoices" : "Healthnomic_Encounter_Bills";
+      const sorted = months.slice().sort();
+      const range = sorted.length === 1
+        ? monthName(sorted[0])
+        : `${monthName(sorted[0])}-${monthName(sorted[sorted.length - 1])}`;
+      const years = Array.from(new Set(sorted.map(month => month.slice(0, 4))));
+      const year = years.length === 1 ? years[0] : `${years[0]}-${years[years.length - 1]}`;
+      return `${prefix}_Modify_${range}_${year}.xlsx`;
+    }
+
+    async function downloadQuickBooksFiles() {
+      if (!state.processed) return;
+      const invoiceTemplate = $("invoiceTemplate").files[0];
+      const billTemplate = $("billTemplate").files[0];
+      if (!invoiceTemplate || !billTemplate) {
+        showNotice($("resultNotices"), "error", "QuickBooks exports need both templates.", [
+          "Select the 108-column Sagebrush invoice template and 42-column Healthnomic bill template. Calculations do not require these files."
+        ]);
+        return;
+      }
+
+      $("downloadQbo").disabled = true;
+      try {
+        const invoiceHeaders = await loadTemplate(invoiceTemplate, "invoice");
+        const billHeaders = await loadTemplate(billTemplate, "bill");
+        const invoiceBooksFile = $("invoiceBooks").files[0];
+        const billBooksFile = $("billBooks").files[0];
+        const invoiceBooks = invoiceBooksFile ? await loadBooks(invoiceBooksFile, "invoice") : null;
+        const billBooks = billBooksFile ? await loadBooks(billBooksFile, "bill") : null;
+        state.invoiceHeaders = invoiceHeaders;
+        state.billHeaders = billHeaders;
+        state.invoiceBooks = invoiceBooks;
+        state.billBooks = billBooks;
+
+        const latestMonth = state.reports[state.reports.length - 1].month;
+        const latestClasses = rowsForMonth(latestMonth);
+        if (!latestClasses.length) {
+          throw new Error(`${monthYear(latestMonth)} has no matched patient/class lines to export.`);
+        }
+        if (latestClasses.some(item => !item.className || item.className.includes(":"))) {
+          throw new Error(`${monthYear(latestMonth)} includes a blank or parent-headed class that cannot be exported.`);
+        }
+
+        const pending = [{
+          workbook: makeQuickBooksWorkbook(
+            invoiceHeaders,
+            buildInvoiceRows(latestMonth, latestClasses, "", "", 0),
+            "Invoices"
+          ),
+          fileName: `Sagebrush_Encounter_Invoices_Import_${monthName(latestMonth)}_${latestMonth.slice(0, 4)}.xlsx`
+        }, {
+          workbook: makeQuickBooksWorkbook(
+            billHeaders,
+            buildBillRows(latestMonth, latestClasses, "", "", 0),
+            "Bills"
+          ),
+          fileName: `Healthnomic_Encounter_Bills_Import_${monthName(latestMonth)}_${latestMonth.slice(0, 4)}.xlsx`
+        }];
+
+        const earlierMonths = state.reports.map(report => report.month).filter(month => month < latestMonth);
+        for (const kind of ["invoice", "bill"]) {
+          const books = kind === "invoice" ? invoiceBooks : billBooks;
+          if (!books) continue;
+          const modifyMonths = earlierMonths.filter(month => monthNeedsModify(month, books));
+          const allRows = [];
+          for (const month of modifyMonths) {
+            const existing = getExistingTransaction(books, month, kind);
+            if (!existing) {
+              throw new Error(`${monthYear(month)} differs from recalculated figures, but the ${kind} books export has no existing transaction/QbId.`);
+            }
+            const classes = rowsForMonth(month);
+            if (!classes.length) {
+              throw new Error(`${monthYear(month)} recalculates to zero lines; a safe zero-line ${kind} modification cannot be generated.`);
+            }
+            if (classes.some(item => !item.className || item.className.includes(":"))) {
+              throw new Error(`${monthYear(month)} includes a blank or parent-headed class that cannot be exported.`);
+            }
+            const rows = kind === "invoice"
+              ? buildInvoiceRows(month, classes, existing.qbid, existing.transactionNo, allRows.length)
+              : buildBillRows(month, classes, existing.qbid, existing.transactionNo, allRows.length);
+            allRows.push(...rows);
+          }
+          if (allRows.length) {
+            pending.push({
+              workbook: makeQuickBooksWorkbook(
+                kind === "invoice" ? invoiceHeaders : billHeaders,
+                allRows,
+                kind === "invoice" ? "Invoices" : "Bills"
+              ),
+              fileName: modifyFileName(kind, modifyMonths)
+            });
+          }
+        }
+
+        for (const item of pending) XLSX.writeFile(item.workbook, item.fileName);
+        const modifyCount = pending.length - 2;
+        showNotice($("resultNotices"), "success", "QuickBooks workbook downloads started.", [
+          `Generated the latest-month Sagebrush invoice and Healthnomic bill for ${monthYear(latestMonth)}.`,
+          `${modifyCount} Modify file(s) generated for earlier months with differences.`,
+          invoiceBooks || billBooks
+            ? "Only uploaded books exports were checked for earlier-month changes."
+            : "No books exports were provided; no Modify files were needed."
+        ]);
+      } catch (error) {
+        showNotice($("resultNotices"), "error", "QuickBooks export stopped.", [error.message]);
+      } finally {
+        $("downloadQbo").disabled = false;
+      }
+    }
+
+    function downloadWorkings() {
+      if (!state.processed) return;
+      try {
+        XLSX.writeFile(workingsWorkbook(), `Encounter_Fee_Workings_${state.reports[state.reports.length - 1].month}.xlsx`);
+        showNotice($("resultNotices"), "success", "Workings Excel download started.", [
+          "Includes Summary, Monthly Totals, Matched Patients, and Validation."
+        ]);
+      } catch (error) {
+        showNotice($("resultNotices"), "error", "Could not create the workings workbook.", [error.message]);
+      }
+    }
+
+    async function analyze() {
+      $("inputStatus").innerHTML = "";
+      $("resultNotices").innerHTML = "";
+      $("resultsCard").classList.add("hidden");
+      state.processed = false;
+      state.validations = [];
+      if (!window.XLSX) {
+        showNotice($("inputStatus"), "error", "SheetJS is unavailable.", ["Check your internet connection and reload the page; the workbook library is loaded from the SheetJS CDN."]);
+        return;
+      }
+      const reportFiles = Array.from($("reports").files || []);
+      const patientFile = $("patients").files[0];
+      if (!reportFiles.length || !patientFile) {
+        showNotice($("inputStatus"), "error", "Required input is missing.", ["Select at least one Allscripts report and the latest 340B patient list."]);
+        return;
+      }
+      $("analyze").disabled = true;
+      $("analyze").textContent = "Processing…";
+      try {
+        const reportMonths = new Set();
+        const reports = [];
+        for (const file of reportFiles) {
+          const report = await readReport(file);
+          if (reportMonths.has(report.month)) throw new Error(`More than one Allscripts report was supplied for ${monthYear(report.month)}.`);
+          reportMonths.add(report.month);
+          reports.push(report);
+        }
+        const patientList = await readPatientList(patientFile);
+        state.reports = reports.sort((a, b) => a.month.localeCompare(b.month));
+        state.patientKeys = patientList.keys;
+        state.patientListRecords = patientList.records;
+        state.invalidPatientNames = patientList.invalidNames;
+        state.newPlaces = determineNewPlaces(state.reports);
+        buildWorkingData();
+        $("resultsCard").classList.remove("hidden");
+        renderResults();
+        const warnings = state.validations.filter(item => item.status === "Warning");
+        showNotice(
+          $("inputStatus"),
+          warnings.length ? "warning" : "success",
+          warnings.length ? "Processing and calculations completed with informational warnings." : "Processing and calculations completed successfully.",
+          [
+            `${reports.length} report(s) processed; latest report month: ${monthYear(reports[reports.length - 1].month)}.`,
+            `${state.patientListRecords.toLocaleString("en-US")} patient-list record(s); ${state.patientKeys.size.toLocaleString("en-US")} unique patient key(s).`,
+            ...warnings.map(item => item.details)
+          ]
+        );
+      } catch (error) {
+        showNotice($("inputStatus"), "error", "Processing stopped. Correct the reported input issue before continuing.", [error.message]);
+      } finally {
+        $("analyze").disabled = false;
+        $("analyze").textContent = "Process & Calculate";
+      }
+    }
+
+    $("analyze").addEventListener("click", analyze);
+    $("downloadWorkings").addEventListener("click", downloadWorkings);
+    $("downloadQbo").addEventListener("click", downloadQuickBooksFiles);
+
+    if (!window.XLSX) {
+      showNotice($("dependencyNotice"), "warning", "SheetJS is not available yet.", ["The page loads SheetJS from cdn.sheetjs.com. An internet connection is required to read or write Excel files. No data is sent to the CDN."]);
+      $("dependencyNotice").classList.remove("hidden");
+    }
+  </script>
+</body>
+</html>
